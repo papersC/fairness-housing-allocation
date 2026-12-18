@@ -1,0 +1,454 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{url}
+\usepackage{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=green!45!black,
+  urlcolor=blue!60!black
+}
+
+\newcommand{\cmark}{\checkmark}
+\newcommand{\xmark}{--}
+
+\begin{document}
+
+\title{FairChain-MAS: Sentiment-Informed Fairness-Aware Multi-Agent Orchestration on Permissioned Blockchain for Equitable Public Housing Allocation}
+
+\author{Khaled~Adnan~Almiani%
+\thanks{K.~A.~Almiani is with the Department of Computer Information Science, Higher Colleges of Technology, Fujairah, United Arab Emirates (e-mail: [kalmiani@hct.ac.ae]; ORCID: [0000-0000-0000-0000]).}%
+\thanks{Manuscript received December 2026; prepared for submission to \textit{IEEE Transactions on Computational Social Systems}. Source code, Solidity smart contract, and synthetic benchmark scripts are available in the accompanying open-source repository.}}
+
+\markboth{IEEE Transactions on Computational Social Systems, Vol.~XX, No.~X, 2026}%
+{Almiani: FairChain-MAS: Sentiment-Informed Fairness-Aware Multi-Agent Orchestration on Blockchain}
+
+\maketitle
+
+\begin{abstract}
+Public housing allocation is a high-stakes societal resource allocation problem in which scarce residential units must be matched to vulnerable households under strict mandates of equity, transparency, and administrative accountability. Although algorithmic scoring and static fairness-constrained optimizers improve allocative efficiency over rule-based waitlists, they remain vulnerable to unmodeled administrative proxy drift, opaque appeal handling, and procedural injustice that erode citizen trust. This article presents \textbf{FairChain-MAS}, a closed-loop socio-technical framework that integrates (i)~role-specialized multi-agent orchestration (eligibility assessment, fairness auditing, citizen sentiment analysis, and counterfactual appeal-review agents), (ii)~permissioned blockchain governance with smart-contract enforcement of mathematical fairness invariants and zero-PII Merkle-root audit trails, and (iii)~continuous citizen sentiment integration that monitors group-level procedural satisfaction to trigger autonomous bias-drift audits and proxy-weight recalibration. We evaluate FairChain-MAS on a reproducible, controlled synthetic benchmark modeling 6,000 applicants across 12 allocation rounds and 10 independent random seeds (60,000 applicant evaluations) with injected administrative proxy drift, alongside a Quorum Byzantine Fault Tolerant (QBFT) blockchain scalability benchmark. Under post-drift steady-state conditions, FairChain-MAS reduces Equalized Opportunity disparity to $0.0903 \pm 0.0084$---representing an 85.4\% reduction over unconstrained machine learning ($0.6173$), a 78.3\% reduction over static fairness-constrained optimization ($0.4167$), and a 70.0\% reduction over an ablated blockchain multi-agent variant without sentiment feedback ($0.3015$)---while achieving the highest normalized true-urgency utility ($0.9905$) and mean citizen satisfaction ($+0.3010$). Smart-contract Merkle batching reduces per-applicant on-chain gas consumption by 91.3\%--95.6\% while sustaining sub-second consensus finality ($168$--$408\text{ ms}$) across 4--20 municipal validator nodes.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Algorithmic fairness, multi-agent systems, permissioned blockchain, public housing allocation, citizen sentiment analysis, procedural justice, smart contracts, e-government governance.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:intro}
+
+\IEEEPARstart{E}{quitable} allocation of scarce public housing is among the most consequential decision-making responsibilities of municipal and national governments~\cite{kube2023fair,azizi2018designing}. Demand for subsidized housing routinely outstrips available residential inventory by wide margins, forcing housing authorities to balance competing objectives: prioritizing households with the highest latent urgency (e.g., severe rent burden, overcrowding, displacement risk, or medical vulnerability), ensuring non-discriminatory treatment across intersecting demographic strata, and preserving institutional legitimacy in the eyes of the public~\cite{mashiat2022tradeoffs,showkat2023who}.
+
+Traditional public housing authorities rely either on rigid rule-based first-in-first-out (FIFO) waitlists or on centralized machine learning (ML) prioritization models~\cite{kube2019allocating,wirtz2019artificial}. While FIFO queues appear superficially neutral, they frequently misallocate scarce housing by ignoring acute need heterogeneity. Conversely, unconstrained ML scoring models improve short-term urgency capture but routinely amplify structural biases embedded in administrative proxies such as credit histories, digital documentation completeness, or prior service utilization~\cite{santiago2022investigating,mehrabi2021survey}. Even when fairness constraints---such as Demographic Parity (DP) or Equalized Opportunity (EO)~\cite{dwork2012fairness,hardt2016equality}---are imposed statically during training or post-processing, three critical sociotechnical failure modes persist in dynamic public administration:
+
+\begin{enumerate}
+    \item \textit{Blindness to Hidden Administrative Proxy Drift:} Fairness is not static~\cite{damour2020fairness,liu2018delayed}. When an administrative intake process changes (e.g., transitioning to digital-only verification portals), specific vulnerable groups---such as low-income migrant or single-parent households---may suffer systematic documentation friction. Because static fairness optimizers evaluate group parity on \textit{observed} proxy scores rather than unobservable true urgency, they fail to detect that their own eligibility proxy has drifted.
+    \item \textit{Absence of Procedural Justice and Citizen Voice:} Empirical human-computer interaction (HCI) research demonstrates that mathematical parity alone does not confer legitimacy; citizens evaluate algorithmic public services through procedural justice, explainability, and responsive appeal mechanisms~\cite{lee2019procedural,binns2018reducing,grgichlaca2018human}. Valuable diagnostic signals of procedural unfairness already exist in citizen service interactions (portal inquiries, satisfaction surveys, and appeal narratives), yet contemporary allocation pipelines treat citizen sentiment as a passive post-hoc reporting metric rather than an active fairness-auditing control signal~\cite{verma2022sentiment}.
+    \item \textit{Opaque Governance and Mutable Audit Trails:} Centralized public-sector AI deployments suffer from acute accountability deficits~\cite{zuiderwijk2021implications}. Citizens, municipal ombudsmen, and independent oversight boards rarely possess cryptographic proof that an allocation batch adhered to published policy rules, respected fairness thresholds, or processed appeals impartially~\cite{olnes2017blockchain,cagigas2021blockchain}.
+\end{enumerate}
+
+Recent advances in agentic artificial intelligence and LLM-enabled multi-agent systems (MAS) offer a natural architectural paradigm for decomposing complex public governance workflows into specialized, auditable roles~\cite{guo2024large,xi2025rise,hong2024metagpt,wu2024autogen}. Simultaneously, permissioned consortium blockchains enable multi-stakeholder institutional oversight (e.g., housing authority, ombudsman, ministry of social affairs, and independent audit board) with deterministic smart-contract invariant enforcement and tamper-evident provenance~\cite{androulaki2018hyperledger,salah2019blockchain,dinh2018ai}. However, no existing framework unifies fairness-aware multi-agent orchestration, permissioned smart-contract invariant enforcement, and closed-loop citizen sentiment feedback into a single verifiable public housing allocation architecture.
+
+\subsection{Research Questions}
+This study addresses four core research questions:
+\begin{itemize}
+    \item \textbf{RQ1 (Architecture):} How can role-specialized AI agents be orchestrated with a permissioned blockchain to guarantee verifiable fairness invariants and privacy-preserving auditability across multi-round public housing allocations?
+    \item \textbf{RQ2 (Sentiment-Driven Drift Mitigation):} To what extent does integrating continuous citizen sentiment analysis into fairness auditing enable earlier detection and recovery from hidden administrative proxy drift compared to static fairness-constrained optimizers?
+    \item \textbf{RQ3 (Fairness--Utility Dynamics):} Can sentiment-informed proxy recalibration mitigate the classical fairness--utility trade-off when observable eligibility features are corrupted by group-asymmetric administrative bias?
+    \item \textbf{RQ4 (Blockchain Scalability \& Overhead):} What are the consensus commit latency, throughput, and on-chain gas trade-offs of enforcing fairness invariants via Merkle-batched smart contracts across municipal consortium validator networks?
+\end{itemize}
+
+\subsection{Key Contributions}
+The primary contributions of this article are fivefold:
+\begin{enumerate}
+    \item \textbf{FairChain-MAS Architecture:} We design a four-layer socio-technical framework uniting four specialized agents---Eligibility ($\mathcal{A}_{\text{elig}}$), Fairness Auditing ($\mathcal{A}_{\text{fair}}$), Citizen Sentiment Analysis ($\mathcal{A}_{\text{sent}}$), and Counterfactual Appeal-Review ($\mathcal{A}_{\text{appeal}}$)---with a permissioned EVM consortium ledger.
+    \item \textbf{Procedural Sentiment Equity Metric \& Closed-Loop Audit Trigger:} We formalize the \textit{Procedural Sentiment Equity Gap} ($\Delta_{\text{PSE}}$) and an exponentially weighted moving average (EWMA) drift detector that transforms multi-channel citizen feedback into an automated, on-chain audit trigger for proxy-weight recalibration.
+    \item \textbf{Smart-Contract Invariant Enforcement:} We provide a reference Solidity governance contract (\texttt{FairHousingGovernance.sol}) that atomically rejects allocation batches violating DP/EO bounds, emits immutable sentiment-audit events, and stores exclusively salted SHA-256 Merkle roots to ensure GDPR and UAE Personal Data Protection Law (PDPL) compliance.
+    \item \textbf{Reproducible Synthetic Benchmark:} We develop an open-source, multi-seed simulation benchmark (6,000 synthetic applicants across 12 rounds $\times$ 10 seeds) comparing five allocation baselines under injected proxy drift, accompanied by Pareto-frontier and feedback-gain sensitivity analyses.
+    \item \textbf{Empirical \& Scalability Findings:} We demonstrate that FairChain-MAS reduces post-drift Equalized Opportunity disparity by 70.0\%--85.4\% over competing ML and non-sentiment baselines while achieving the highest true-urgency utility ($0.9905$), cutting on-chain gas costs by up to 95.6\% via Merkle batching, and sustaining 168--408~ms QBFT finality.
+\end{enumerate}
+
+\section{Related Work}
+\label{sec:related}
+
+Our work sits at the intersection of four research streams: algorithmic fairness in societal resource allocation, multi-agent orchestration, permissioned blockchain governance, and citizen sentiment analysis with procedural justice.
+
+\subsection{Algorithmic Fairness in Societal and Housing Allocation}
+Foundational algorithmic fairness literature formalizes group and individual equity criteria, including Fairness Through Awareness~\cite{dwork2012fairness}, Equalized Opportunity~\cite{hardt2016equality}, and calibration incompatibilities across groups with differing base rates~\cite{chouldechova2017fair}. Comprehensive surveys by Mehrabi~\textit{et al.}~\cite{mehrabi2021survey} and Caton and Haas~\cite{caton2024fairness} categorize pre-, in-, and post-processing bias mitigation strategies, while Selbst~\textit{et al.}~\cite{selbst2019fairness} warn that abstracting fairness away from institutional context invites sociotechnical failure.
+
+In the specific domain of scarce housing and homelessness service allocation, Azizi~\textit{et al.}~\cite{azizi2018designing} formulated fair and interpretable priority policies for homeless youth using mixed-integer optimization. Kube~\textit{et al.}~\cite{kube2019allocating,kube2023fair} introduced counterfactual outcome prediction to minimize household re-entry into homelessness systems while analyzing efficiency--equity trade-offs. Mashiat~\textit{et al.}~\cite{mashiat2022tradeoffs} and Jo~\textit{et al.}~\cite{jo2022fairness} established formal incompatibility results among competing group fairness metrics (improvement, regret, and outcome parity) in contextual housing allocation. Santiago and Bowen~\cite{santiago2022investigating} documented subgroup performance disparities and model underspecification in homelessness prevention models, while Showkat~\textit{et al.}~\cite{showkat2023who} critiqued value-laden definitions of ``deserving'' clients in algorithmic housing triage. Crucially, dynamic fairness studies by Liu~\textit{et al.}~\cite{liu2018delayed} and D'Amour~\textit{et al.}~\cite{damour2020fairness} demonstrated that static one-shot fairness constraints often fail over repeated allocation rounds when environments or populations shift---a gap our closed-loop sentiment-informed auditing directly addresses.
+
+\subsection{Agentic AI and Multi-Agent Orchestration}
+LLM-based and autonomous multi-agent systems have rapidly matured from single-agent planners into structured, role-specialized collaborative organizations~\cite{guo2024large,xi2025rise}. Park~\textit{et al.}~\cite{park2023generative} demonstrated believable multi-agent memory and reflection dynamics, while MetaGPT~\cite{hong2024metagpt} and AutoGen~\cite{wu2024autogen} formalized standard operating procedures and programmable multi-agent conversation topologies that reduce cascading errors via role separation and mutual verification. In public administration, however, unconstrained agentic workflows introduce novel governance risks: non-deterministic reasoning, silent policy drift, and weak auditability. FairChain-MAS harnesses role specialization---separating eligibility scoring from fairness auditing, sentiment monitoring, and appeal review---while anchoring inter-agent state transitions to deterministic smart-contract invariants.
+
+\subsection{Permissioned Blockchain Governance and Auditability}
+Distributed ledger technology (DLT) has been extensively examined for transforming e-government recordkeeping, land registries, and social benefit delivery~\cite{olnes2017blockchain,batubara2018challenges,cagigas2021blockchain}. Unlike energy-intensive public proof-of-work networks, permissioned consortium platforms such as Hyperledger Fabric~\cite{androulaki2018hyperledger} and EVM-compatible BFT ledgers offer institutional identity management, deterministic finality, and high throughput~\cite{dinh2018untangling,monrat2019survey}. Prior surveys on blockchain--AI convergence~\cite{salah2019blockchain,dinh2018ai} highlight blockchain's potential to log immutable model provenance and audit trails, yet existing e-government DLT proposals rarely enforce \textit{quantitative algorithmic fairness invariants} on-chain or couple ledger events to autonomous multi-agent remediation.
+
+\subsection{Procedural Justice and Citizen Sentiment in E-Government}
+Empirical studies show that citizens' acceptance of algorithmic governance depends heavily on perceived procedural justice, contestability, and transparent explanations~\cite{lee2019procedural,binns2018reducing,grgichlaca2018human}. Simultaneously, sentiment analysis of citizen interactions---spanning e-government portals, service inquiries, and public feedback---has emerged as a powerful lens for evaluating smart-city service quality~\cite{verma2022sentiment,wankhade2022survey}. Yet, as noted in reviews of public-sector AI~\cite{zuiderwijk2021implications,wirtz2019artificial}, citizen sentiment analytics remains overwhelmingly descriptive and disconnected from automated bias-auditing loops. Table~\ref{tab:gap_analysis} summarizes how FairChain-MAS bridges these four disjoint research streams.
+
+\begin{table*}[t]
+\centering
+\caption{Comparative Gap Analysis of Representative Literature Against the Proposed FairChain-MAS Framework}
+\label{tab:gap_analysis}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Study / Stream} & \textbf{Housing / Societal} & \textbf{Dynamic / Multi-Round} & \textbf{Multi-Agent} & \textbf{Blockchain} & \textbf{Citizen Sentiment} & \textbf{Verifiable} \\
+ & \textbf{Fairness} & \textbf{Drift Mitigation} & \textbf{Orchestration} & \textbf{Invariants} & \textbf{Feedback Loop} & \textbf{Appeals} \\
+\midrule
+Azizi \textit{et al.}~\cite{azizi2018designing}; Kube \textit{et al.}~\cite{kube2019allocating,kube2023fair} & \cmark & \xmark & \xmark & \xmark & \xmark & \xmark \\
+Mashiat \textit{et al.}~\cite{mashiat2022tradeoffs}; Jo \textit{et al.}~\cite{jo2022fairness} & \cmark & \xmark & \xmark & \xmark & \xmark & \xmark \\
+Liu \textit{et al.}~\cite{liu2018delayed}; D'Amour \textit{et al.}~\cite{damour2020fairness} & \cmark & \cmark & \xmark & \xmark & \xmark & \xmark \\
+Hong \textit{et al.}~\cite{hong2024metagpt}; Wu \textit{et al.}~\cite{wu2024autogen}; Guo \textit{et al.}~\cite{guo2024large} & \xmark & \xmark & \cmark & \xmark & \xmark & \xmark \\
+{\O}lnes \textit{et al.}~\cite{olnes2017blockchain}; Cagigas \textit{et al.}~\cite{cagigas2021blockchain}; Salah \textit{et al.}~\cite{salah2019blockchain} & \xmark & \xmark & \xmark & \cmark & \xmark & \xmark \\
+Lee \textit{et al.}~\cite{lee2019procedural}; Binns \textit{et al.}~\cite{binns2018reducing}; Verma~\cite{verma2022sentiment} & \xmark & \xmark & \xmark & \xmark & \cmark & \cmark \\
+\midrule
+\textbf{FairChain-MAS (This Work)} & \cmark & \cmark & \cmark & \cmark & \cmark & \cmark \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{System Architecture and Formal Problem Formulation}
+\label{sec:architecture}
+
+\subsection{Four-Layer Socio-Technical Architecture}
+As illustrated in Fig.~\ref{fig:architecture}, FairChain-MAS is organized into four decoupled layers that separate citizen-facing intake, autonomous multi-agent reasoning, cryptographic consensus, and public oversight:
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig1_architecture.pdf}
+\caption{Four-layer FairChain-MAS socio-technical architecture integrating multi-channel citizen interaction signals, four role-specialized AI agents ($\mathcal{A}_{\text{elig}}, \mathcal{A}_{\text{fair}}, \mathcal{A}_{\text{sent}}, \mathcal{A}_{\text{appeal}}$), a permissioned QBFT consortium blockchain enforcing \texttt{FairHousingGovernance.sol} fairness invariants via zero-PII Merkle roots, and an external public oversight layer.}
+\label{fig:architecture}
+\end{figure*}
+
+\begin{enumerate}
+    \item \textit{Citizen Interaction \& Service Intake Layer:} Ingests structured household applications ($\mathbf{x}_i$), multi-channel citizen feedback (portal comments, inquiry logs, post-decision satisfaction ratings, appeal narratives), and formal appeal filings. Personally identifiable information (PII) is retained exclusively in encrypted off-chain municipal storage.
+    \item \textit{Multi-Agent Orchestration Layer:} Coordinates four role-specialized agents with strict separation of duties: Eligibility Assessment ($\mathcal{A}_{\text{elig}}$), Fairness Auditing ($\mathcal{A}_{\text{fair}}$), Citizen Sentiment Analysis ($\mathcal{A}_{\text{sent}}$), and Counterfactual Appeal-Review ($\mathcal{A}_{\text{appeal}}$). Crucially, $\mathcal{A}_{\text{sent}}$ closes a feedback loop directly to $\mathcal{A}_{\text{elig}}$ and $\mathcal{A}_{\text{fair}}$ whenever group-level procedural sentiment diverges.
+    \item \textit{Permissioned Blockchain \& Smart-Contract Invariant Layer:} Operates a consortium EVM ledger (e.g., Hyperledger Besu with QBFT consensus) governed by institutional validators (Housing Authority, Municipal Ombudsman, Ministry of Social Affairs, and Independent Audit Board). The \texttt{FairHousingGovernance.sol} contract atomically verifies quantitative fairness invariants before committing salted SHA-256 Merkle roots of every round's inputs, allocations, and appeal rationales.
+    \item \textit{Public Oversight \& Citizen Transparency Layer:} Exposes Merkle inclusion proofs, immutable policy-version provenance, and aggregate fairness and sentiment dashboards to independent auditors, ombudsmen, and citizens.
+\end{enumerate}
+
+\subsection{Formal Problem Formulation}
+Consider a discrete-time public housing allocation system operating over rounds $t \in \{1, 2, \dots, T\}$. In each round $t$, a cohort of $N_t$ applicants $\mathcal{I}_t = \{1, \dots, N_t\}$ competes for $K_t < N_t$ scarce housing units. Each applicant $i \in \mathcal{I}_t$ belongs to a protected demographic or socioeconomic stratum $g_i \in \mathcal{G} = \{G_0, G_1, \dots, G_{|\mathcal{G}|-1}\}$ and possesses:
+\begin{itemize}
+    \item A latent \textit{true housing urgency} $u_i \in [0, 1]$, capturing objective household vulnerability (income-to-rent burden, crowding, displacement risk, medical need, and waitlist tenure), with binary high-need indicator $y_i = \mathbb{I}[u_i \ge \tau_u]$.
+    \item An observable feature vector $\mathbf{x}_i \in [0, 1]^d$, which includes both core need indicators and administrative intake proxies (e.g., digital documentation completeness $x_{i,\text{doc}}$) susceptible to unmodeled group-asymmetric drift $\delta_{g,t} \ge 0$.
+\end{itemize}
+
+The allocation policy outputs a binary decision vector $\mathbf{a}_t = (a_{1,t}, \dots, a_{N_t,t}) \in \{0, 1\}^{N_t}$ subject to the housing inventory constraint $\sum_{i \in \mathcal{I}_t} a_{i,t} \le K_t$.
+
+\subsubsection{Quantitative Fairness and Utility Metrics}
+We formalize four core evaluation criteria for round $t$:
+
+\textbf{Demographic Parity Disparity ($\Delta_{\text{DP}}$):} Measures the worst-case gap in allocation probability across strata~\cite{dwork2012fairness}:
+\begin{equation}
+\begin{split}
+\Delta_{\text{DP}}(t) = \max_{g, g' \in \mathcal{G}} \Big| & \Pr(a_{i,t} = 1 \mid g_i = g) \\
+& - \Pr(a_{i,t} = 1 \mid g_i = g') \Big|.
+\end{split}
+\label{eq:dp}
+\end{equation}
+
+\textbf{Equalized Opportunity Disparity ($\Delta_{\text{EO}}$):} Measures the worst-case gap in true-positive allocation rates among genuinely high-need households ($y_i = 1$)~\cite{hardt2016equality}:
+\begin{equation}
+\begin{split}
+\Delta_{\text{EO}}(t) = \max_{g, g' \in \mathcal{G}} \Big| & \Pr(a_{i,t} = 1 \mid y_i = 1, g_i = g) \\
+& - \Pr(a_{i,t} = 1 \mid y_i = 1, g_i = g') \Big|.
+\end{split}
+\label{eq:eo}
+\end{equation}
+
+\textbf{Procedural Sentiment Equity Gap ($\Delta_{\text{PSE}}$):} Let $\sigma_{i,t} \in [-1, 1]$ denote applicant $i$'s sentiment polarity extracted by $\mathcal{A}_{\text{sent}}$ from post-decision interactions, inquiries, and appeal narratives, and let $\bar{\sigma}_{g,t} = \frac{1}{|\mathcal{I}_{g,t}|}\sum_{i \in \mathcal{I}_{g,t}} \sigma_{i,t}$ denote stratum $g$'s mean sentiment. We define:
+\begin{equation}
+\Delta_{\text{PSE}}(t) = \max_{g, g' \in \mathcal{G}} \left| \bar{\sigma}_{g,t} - \bar{\sigma}_{g',t} \right|.
+\label{eq:pse}
+\end{equation}
+To suppress single-round noise while ensuring rapid drift detection, $\mathcal{A}_{\text{sent}}$ maintains an exponentially weighted moving average (EWMA) per stratum:
+\begin{equation}
+Z_{g,t} = \alpha_{\text{ewma}} \bar{\sigma}_{g,t} + (1 - \alpha_{\text{ewma}}) Z_{g,t-1}, \quad \alpha_{\text{ewma}} \in (0, 1).
+\label{eq:ewma}
+\end{equation}
+A sentiment-driven bias-audit trigger $\mathcal{T}_{\text{audit}}(t) \in \{0, 1\}$ fires whenever either $\Delta_{\text{PSE}}(t) > \epsilon_{\text{PSE}}$ or $\min_{g \in \mathcal{G}} Z_{g,t} < \tau_{\text{sent}}$.
+
+\textbf{Normalized True-Urgency Utility ($U_{\text{norm}}$):} Evaluates allocative efficiency relative to an omniscient oracle $\mathbf{a}_t^*$ that observes $u_i$ directly:
+\begin{equation}
+U_{\text{norm}}(t) = \frac{\sum_{i \in \mathcal{I}_t} a_{i,t} u_i}{\max_{\mathbf{a}': \sum a'_i = K_t} \sum_{i \in \mathcal{I}_t} a'_i u_i} \in [0, 1].
+\label{eq:utility}
+\end{equation}
+
+\subsubsection{Constrained Multi-Round Optimization Objective}
+Given eligibility scores $\hat{s}_{i,t} = \mathbf{w}_t^\top \mathbf{x}_i$ produced by $\mathcal{A}_{\text{elig}}$ and group calibration offsets $\boldsymbol{\lambda}_t \in \mathbb{R}^{|\mathcal{G}|}$ maintained by $\mathcal{A}_{\text{fair}}$, each round solves:
+\begin{align}
+\max_{\mathbf{a}_t \in \{0,1\}^{N_t}} \quad & \sum_{i \in \mathcal{I}_t} a_{i,t} \left( \hat{s}_{i,t} + \lambda_{g_i, t} \right) \label{eq:opt_obj} \\
+\text{subject to} \quad & \sum_{i \in \mathcal{I}_t} a_{i,t} \le (1 - \rho_{\text{app}}) K_t, \label{eq:opt_cap} \\
+& \widehat{\Delta}_{\text{DP}}(\mathbf{a}_t) \le \epsilon_{\text{DP}}, \quad \widehat{\Delta}_{\text{EO}}(\mathbf{a}_t) \le \epsilon_{\text{EO}}, \label{eq:opt_fair}
+\end{align}
+where $\rho_{\text{app}} = 0.05$ reserves a $5\%$ housing quota for verified counterfactual appeals processed by $\mathcal{A}_{\text{appeal}}$, and $\widehat{\Delta}_{\text{DP}}, \widehat{\Delta}_{\text{EO}}$ are audited on-chain by \texttt{FairHousingGovernance.sol}. Crucially, when hidden proxy drift degrades $\mathbf{x}_i$, static enforcement of~\eqref{eq:opt_fair} on biased $\hat{s}_{i,t}$ fails to bound true $\Delta_{\text{EO}}(t)$---motivating our sentiment-triggered weight recalibration protocol in Section~\ref{sec:protocol}.
+
+\section{Multi-Agent Orchestration Protocol and Smart-Contract Design}
+\label{sec:protocol}
+
+\subsection{Specialized Agent Roles and Closed-Loop Recalibration}
+FairChain-MAS enforces functional separation across four autonomous agents:
+\begin{itemize}
+    \item \textbf{Eligibility Agent ($\mathcal{A}_{\text{elig}}$):} Computes baseline eligibility scores $\hat{s}_{i,t} = \mathbf{w}_t^\top \mathbf{x}_i$ under the active governance policy hash $H(\Pi_t)$. Upon receiving a sentiment-audit recalibration directive with gain $\eta_{\text{sent}} \in [0, 1]$, $\mathcal{A}_{\text{elig}}$ attenuates the drifting administrative proxy weight $w_{\text{doc},t}$ toward a safe floor $w_{\min}$ and redistributes the freed weight proportionally across core housing-need attributes:
+    \begin{equation}
+    w_{\text{doc},t+1} = w_{\text{doc},t} - \eta_{\text{sent}}(w_{\text{doc},t} - w_{\min}).
+    \label{eq:recal}
+    \end{equation}
+    \item \textbf{Fairness Audit Agent ($\mathcal{A}_{\text{fair}}$):} Solves~\eqref{eq:opt_obj}--\eqref{eq:opt_fair} via projected dual ascent over group offsets $\boldsymbol{\lambda}_t$, iteratively updating $\lambda_g \leftarrow \lambda_g + \gamma_k (\bar{r} - r_g)$ for both selection rates and estimated high-need opportunity rates until constraints converge. When $\mathcal{T}_{\text{audit}}(t) = 1$, $\mathcal{A}_{\text{fair}}$ applies symmetric sentiment-guided offset updates $\lambda_{g,t+1} \leftarrow \text{clip}(0.75\lambda_{g,t} + 0.16\eta_{\text{sent}}(\bar{\sigma}_t - \bar{\sigma}_{g,t}))$ to eliminate group-level procedural dissonance without over-correcting majority strata.
+    \item \textbf{Sentiment Analysis Agent ($\mathcal{A}_{\text{sent}}$):} Aggregates post-decision citizen feedback, inquiry tickets, and appeal texts into stratum polarities $\bar{\sigma}_{g,t}$, computes $\Delta_{\text{PSE}}(t)$ and $Z_{g,t}$, and identifies the set of dissatisfied strata $\mathcal{F}_t \subseteq \mathcal{G}$.
+    \item \textbf{Appeal-Review Agent ($\mathcal{A}_{\text{appeal}}$):} Evaluates contested denials using counterfactual proxy-free need checks, prioritizes applicants belonging to sentiment-flagged strata $\mathcal{F}_t$, and grants verified overrides within the reserved $\rho_{\text{app}} K_t$ quota. Every appeal rationale is hashed and anchored on-chain.
+\end{itemize}
+
+Algorithm~\ref{alg:orchestration} specifies the complete round execution and closed-loop sentiment-audit protocol.
+
+\begin{algorithm}[t]
+\caption{FairChain-MAS Multi-Agent Round Execution and Sentiment-Triggered Audit Protocol}
+\label{alg:orchestration}
+\begin{algorithmic}[1]
+\Require Applicant batch $\mathcal{I}_t$, capacity $K_t$, tolerances $(\epsilon_{\text{DP}}, \epsilon_{\text{EO}}, \epsilon_{\text{PSE}})$, sentiment gain $\eta_{\text{sent}}$, flagged strata $\mathcal{F}_{t-1}$
+\Ensure Committed allocation $\mathbf{a}_t$, updated weights $\mathbf{w}_{t+1}$, offsets $\boldsymbol{\lambda}_{t+1}$
+\State $\hat{\mathbf{s}}_t \gets \mathcal{A}_{\text{elig}}.\text{Score}(\mathcal{I}_t; \mathbf{w}_t)$
+\State $(\mathbf{a}_t^{\text{base}}, \widehat{\Delta}_{\text{DP}}, \widehat{\Delta}_{\text{EO}}) \gets \mathcal{A}_{\text{fair}}.\text{DualAscent}(\hat{\mathbf{s}}_t, K_t^{\text{base}}, \boldsymbol{\lambda}_t)$
+\State $(\mathbf{a}_t, \mathcal{R}_t^{\text{app}}) \gets \mathcal{A}_{\text{appeal}}.\text{Review}(\mathcal{I}_t, \mathbf{a}_t^{\text{base}}, \mathcal{F}_{t-1}, \rho_{\text{app}} K_t)$
+\State $(\{\bar{\sigma}_{g,t}\}, \Delta_{\text{PSE}}, \mathcal{F}_t) \gets \mathcal{A}_{\text{sent}}.\text{AnalyzeInteractions}(\mathcal{I}_t, \mathbf{a}_t, \mathcal{R}_t^{\text{app}})$
+\State Compute Merkle roots $R_{\text{app}} \gets \text{MerkleRoot}(\mathcal{I}_t)$ and $R_{\text{dec}} \gets \text{MerkleRoot}(\mathbf{a}_t)$
+\State $(\text{ok}, \text{audit}) \gets \text{Contract}.\text{commitBatch}(t, R_{\text{app}}, R_{\text{dec}}, \widehat{\Delta}_{\text{DP}}, \widehat{\Delta}_{\text{EO}}, \Delta_{\text{PSE}})$
+\If{$\neg \text{ok}$}
+    \State Escalate batch to Municipal Ombudsman \& tighten dual-ascent step
+\EndIf
+\ForAll{appeal $r \in \mathcal{R}_t^{\text{app}}$}
+    \State $\text{Contract}.\text{recordAppeal}(H(r.\text{id}), t, H(r.\text{rat}), r.\text{ok})$
+\EndFor
+\If{$\text{audit}$ \textbf{or} $\mathcal{F}_t \neq \emptyset$}
+    \State $\mathbf{w}_{t+1} \gets \mathcal{A}_{\text{elig}}.\text{RecalibrateProxyWeight}(\mathbf{w}_t, \eta_{\text{sent}})$ \Comment{Eq.~\eqref{eq:recal}}
+    \State $\boldsymbol{\lambda}_{t+1} \gets \mathcal{A}_{\text{fair}}.\text{UpdateFromSentiment}(\boldsymbol{\lambda}_t, \{\bar{\sigma}_{g,t}\}, \eta_{\text{sent}})$
+\Else
+    \State $\mathbf{w}_{t+1} \gets \mathbf{w}_t$; $\boldsymbol{\lambda}_{t+1} \gets 0.85\boldsymbol{\lambda}_t$
+\EndIf
+\State \Return $\mathbf{a}_t, \mathbf{w}_{t+1}, \boldsymbol{\lambda}_{t+1}$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Smart-Contract Invariant Enforcement and Privacy-by-Design}
+To prevent unilateral manipulation by any single municipal agency or malfunctioning AI agent, \texttt{FairHousingGovernance.sol} encodes deterministic fairness invariants in fixed-point basis points ($10{,}000 \equiv 1.0000$). Algorithm~\ref{alg:contract} summarizes the atomic on-chain commitment logic.
+
+\begin{algorithm}[t]
+\caption{On-Chain Invariant Verification (\texttt{FairHousingGovernance.sol})}
+\label{alg:contract}
+\begin{algorithmic}[1]
+\Require Round $t$, Merkle roots $(R_{\text{app}}, R_{\text{dec}})$, scaled metrics $(d_{\text{DP}}, d_{\text{EO}}, d_{\text{PSE}})$, diagnostics hash $h_{\text{diag}}$
+\Ensure Immutable ledger commitment or atomic transaction revert
+\State \textbf{require} $\text{authorizedAgents}[\text{msg.sender}] = \text{true}$
+\State \textbf{require} $\text{batches}[t].\text{timestamp} = 0$ \Comment{Prevent replay/overwrite}
+\State \textbf{require} $d_{\text{DP}} \le \text{maxDpBps}$ \textbf{and} $d_{\text{EO}} \le \text{maxEoBps}$ \Comment{Hard invariants}
+\State $\text{trigger} \gets (d_{\text{PSE}} > \text{maxPseBps})$
+\State Store $\text{batches}[t] \gets (R_{\text{app}}, R_{\text{dec}}, H(\Pi_t), d_{\text{DP}}, d_{\text{EO}}, d_{\text{PSE}}, \text{trigger})$
+\State \textbf{emit} \texttt{BatchCommitted}$(t, R_{\text{dec}}, d_{\text{DP}}, d_{\text{EO}}, d_{\text{PSE}}, \text{trigger})$
+\If{$\text{trigger}$}
+    \State \textbf{emit} \texttt{SentimentAuditTriggered}$(t, d_{\text{PSE}}, h_{\text{diag}})$
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{Zero-PII Compliance}
+Storing citizen names, national IDs, or medical vulnerability records on an immutable ledger would violate data-minimization and right-to-erasure provisions under GDPR and the UAE Federal Decree-Law No.~45 (PDPL). FairChain-MAS therefore persists \textit{zero PII on-chain}: each applicant record and decision is hashed off-chain with a per-applicant cryptographic salt, aggregated into a binary SHA-256 Merkle tree of height $\lceil \log_2 N_t \rceil$, and committed solely as 32-byte roots $(R_{\text{app}}, R_{\text{dec}})$. Any citizen or auditor can verify inclusion of a specific decision in $O(\log N_t)$ hash operations without exposing other households' data.
+
+\subsubsection{Consortium QBFT Consensus and Gas Model}
+For a consortium of $M$ municipal validator nodes running Quorum Byzantine Fault Tolerance (QBFT) with fault tolerance $f = \lfloor (M-1)/3 \rfloor$, each batch commitment requires three all-to-all BFT message phases (Pre-Prepare, Prepare, Commit). We model end-to-end commit latency $L(M, B)$ for batch size $B$ as the sum of off-chain Merkle assembly plus EVM execution $L_{\text{exec}}(B)$ and validator quorum rounds $L_{\text{BFT}}(M) = O(M^{1.65})$ (capturing message broadcast and signature verification overhead). Because Merkle batching writes $O(1)$ storage slots per round ($186{,}000$--$194{,}400$ gas plus $89{,}500$ gas per logged appeal) rather than $O(B)$ per-applicant \texttt{SSTORE} operations ($65{,}200$ gas/applicant), on-chain cost amortizes rapidly as $B$ grows.
+
+\section{Experimental Setup and Synthetic Benchmark Results}
+\label{sec:experiments}
+
+\subsection{Controlled Synthetic Benchmark Design}
+\textit{Data Transparency Disclosure:} All empirical evaluations in this study are conducted on a \textbf{controlled, reproducible synthetic benchmark dataset} generated programmatically in Python (\texttt{src/dataset.py}) and do not utilize real government records or citizen PII. Using a synthetic benchmark is essential for dynamic fairness research~\cite{damour2020fairness} because it exposes ground-truth latent urgency $u_i$ and exact drift onset, enabling rigorous measurement of hidden bias that is unobservable in static administrative logs.
+
+Table~\ref{tab:setup} details the benchmark parameters. Each simulation run spans $T = 12$ allocation rounds with $N_t = 500$ new applicants per round ($6{,}000$ applicants per seed) competing for $K_t = 160$ units per round (32\% allocation rate). All experiments are repeated across 10 independent random seeds ($60{,}000$ total applicant evaluations), reporting mean $\pm$ standard deviation. At Round $t = 5$ (0-indexed round 4), an unmodeled administrative proxy drift ($\delta_{\text{drift}} = 0.20$) degrades digital documentation completeness for strata $G_1$ (Low-Income Migrant) and $G_2$ (Single-Parent Household) without altering their latent urgency $u_i$.
+
+\begin{table}[t]
+\centering
+\caption{Synthetic Public Housing Benchmark Parameters}
+\label{tab:setup}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\columnwidth}{@{}lX@{}}
+\toprule
+\textbf{Parameter} & \textbf{Value / Specification} \\
+\midrule
+Allocation rounds ($T$) & 12 rounds (drift onset at Round 5) \\
+Applicants / round ($N_t$) & 500 (6,000/seed; 60,000 over 10 seeds) \\
+Housing capacity ($K_t$) & 160 units/round (32\% selection rate) \\
+Demographic strata ($\mathcal{G}$) & $G_0$: Majority Urban (40\%); $G_1$: Low-Income Migrant (25\%); $G_2$: Single-Parent (20\%); $G_3$: Elderly/Disability (15\%) \\
+Observable features ($d=6$) & Income burden, crowding, displacement, medical, waitlist tenure, documentation proxy \\
+Proxy drift ($\delta_{\text{drift}}$) & $0.20$ on $G_1$, $0.17$ on $G_2$ from Round 5 \\
+Fairness tolerances & $\epsilon_{\text{DP}}=0.06$, $\epsilon_{\text{EO}}=0.06$, $\epsilon_{\text{PSE}}=0.12$ \\
+Appeal quota ($\rho_{\text{app}}$) & 5\% of $K_t$ (8 units/round) \\
+Sentiment gain ($\eta_{\text{sent}}$) & Default $0.65$ (swept over $[0.0, 1.0]$) \\
+QBFT validators ($M$) & Default $M=8$ (swept over $\{4,8,12,16,20\}$) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Compared Baselines}
+We benchmark five progressively enriched allocation systems:
+\begin{itemize}
+    \item \textbf{B1 (Rule-Based FIFO):} Allocates units by waitlist tenure subject to a minimum income-burden threshold ($\ge 0.35$).
+    \item \textbf{B2 (Unconstrained ML):} Greedily selects top-$K_t$ applicants by raw eligibility score $\hat{s}_{i,t}$ with no fairness constraints or feedback.
+    \item \textbf{B3 (Static Fairness):} Applies dual-ascent DP/EO constraints on observed scores $\hat{s}_{i,t}$ without sentiment feedback, appeal prioritization, or blockchain auditability.
+    \item \textbf{B4 (FairChain w/o Sentiment):} Ablated variant retaining multi-agent orchestration, counterfactual appeals, and permissioned blockchain transparency, but disabling the $\mathcal{A}_{\text{sent}}$ recalibration loop.
+    \item \textbf{B5 (FairChain-MAS, Proposed):} Full closed-loop sentiment-informed multi-agent framework with smart-contract invariant enforcement.
+\end{itemize}
+
+\subsection{Main Comparative Results and Temporal Drift Recovery}
+Table~\ref{tab:main_results} presents the multi-seed performance comparison across all 12 rounds and during the post-drift steady-state regime ($t \ge 7$, 0-indexed $t \ge 6$), while Fig.~\ref{fig:temporal} plots the round-by-round trajectory of $\Delta_{\text{EO}}$, $\Delta_{\text{PSE}}$, and $U_{\text{norm}}$.
+
+\begin{table*}[t]
+\centering
+\caption{Multi-Seed Performance Comparison Across Five Allocation Frameworks (10 Seeds, 60,000 Applicant Evaluations; Mean $\pm$ SD)}
+\label{tab:main_results}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{@{}lccccc|ccccc@{}}
+\toprule
+\multirow{2}{*}{\textbf{Framework}} & \multicolumn{5}{c|}{\textbf{All Rounds ($t = 1\dots 12$)}} & \multicolumn{5}{c}{\textbf{Steady-State Post-Drift ($t = 7\dots 12$)}} \\
+ & $\Delta_{\text{DP}}\downarrow$ & $\Delta_{\text{EO}}\downarrow$ & $\Delta_{\text{PSE}}\downarrow$ & $\bar{\sigma}\uparrow$ & $U_{\text{norm}}\uparrow$ & $\Delta_{\text{DP}}\downarrow$ & $\Delta_{\text{EO}}\downarrow$ & $\Delta_{\text{PSE}}\downarrow$ & $\bar{\sigma}\uparrow$ & $U_{\text{norm}}\uparrow$ \\
+\midrule
+B1: Rule-Based FIFO & \textbf{0.0973} & 0.2009 & \textbf{0.1192} & 0.1527 & 0.8953 & \textbf{0.1032} & 0.2027 & \textbf{0.1238} & 0.1420 & 0.8960 \\
+ & $\pm$0.0125 & $\pm$0.0199 & $\pm$0.0163 & $\pm$0.0048 & $\pm$0.0019 & $\pm$0.0153 & $\pm$0.0292 & $\pm$0.0210 & $\pm$0.0063 & $\pm$0.0022 \\
+B2: Unconstrained ML & 0.4891 & 0.4699 & 0.4488 & 0.2124 & 0.9683 & 0.5766 & 0.6173 & 0.5652 & 0.1881 & 0.9625 \\
+ & $\pm$0.0212 & $\pm$0.0208 & $\pm$0.0168 & $\pm$0.0037 & $\pm$0.0013 & $\pm$0.0295 & $\pm$0.0328 & $\pm$0.0237 & $\pm$0.0043 & $\pm$0.0017 \\
+B3: Static Fairness & 0.2804 & 0.3224 & 0.2592 & 0.2068 & 0.9716 & 0.3417 & 0.4167 & 0.3466 & 0.1871 & 0.9686 \\
+ & $\pm$0.0104 & $\pm$0.0133 & $\pm$0.0126 & $\pm$0.0035 & $\pm$0.0011 & $\pm$0.0131 & $\pm$0.0266 & $\pm$0.0099 & $\pm$0.0042 & $\pm$0.0013 \\
+B4: FairChain (No Sent.) & 0.2655 & 0.2391 & 0.2510 & 0.2853 & 0.9769 & 0.3144 & 0.3015 & 0.3216 & 0.2671 & 0.9745 \\
+ & $\pm$0.0076 & $\pm$0.0135 & $\pm$0.0116 & $\pm$0.0030 & $\pm$0.0009 & $\pm$0.0157 & $\pm$0.0164 & $\pm$0.0129 & $\pm$0.0035 & $\pm$0.0010 \\
+\midrule
+\textbf{B5: FairChain-MAS} & 0.1694 & \textbf{0.1002} & 0.1420 & \textbf{0.3084} & \textbf{0.9892} & 0.1671 & \textbf{0.0903} & 0.1550 & \textbf{0.3010} & \textbf{0.9905} \\
+\textbf{(Proposed)} & $\pm$0.0145 & $\pm$0.0075 & $\pm$0.0138 & $\pm$0.0031 & $\pm$0.0007 & $\pm$0.0198 & $\pm$0.0084 & $\pm$0.0213 & $\pm$0.0035 & $\pm$0.0008 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig2_temporal_convergence.pdf}
+\caption{Temporal dynamics across 12 allocation rounds (mean $\pm$ 1~SD over 10 seeds; vertical dotted line marks onset of administrative proxy drift): (a)~Equalized Opportunity disparity $\Delta_{\text{EO}}$, (b)~Procedural Sentiment Equity gap $\Delta_{\text{PSE}}$, and (c)~Normalized true-urgency utility $U_{\text{norm}}$. FairChain-MAS rapidly suppresses drift-induced disparities while sustaining peak allocative utility.}
+\label{fig:temporal}
+\end{figure*}
+
+Four salient findings emerge from Table~\ref{tab:main_results} and Fig.~\ref{fig:temporal}:
+\begin{enumerate}
+    \item \textit{Collapse of Unconstrained ML and Blindness of Static Fairness:} Following proxy drift at Round 5, B2's Equalized Opportunity disparity surges from $\approx 0.21$ to $0.6173 \pm 0.0328$, while its $\Delta_{\text{PSE}}$ spikes to $0.5652$. Although B3 imposes static DP/EO constraints, it relies on corrupted observed scores $\hat{s}_{i,t}$ to infer high need; consequently, its post-drift $\Delta_{\text{EO}}$ still climbs to $0.4167 \pm 0.0266$.
+    \item \textit{Value of Blockchain Transparency and Appeals Alone (B4 vs. B3):} Introducing counterfactual appeals and verifiable blockchain transparency in B4 lowers post-drift $\Delta_{\text{EO}}$ by 27.6\% relative to B3 ($0.4167 \to 0.3015$) and elevates mean citizen satisfaction from $+0.1871$ to $+0.2671$. However, without sentiment-driven weight recalibration, B4 cannot cure the root proxy bias.
+    \item \textit{Decisive Impact of Citizen Sentiment Feedback (B5 vs. All):} FairChain-MAS triggers an average of $8.5$ sentiment-driven audits across 12 rounds, driving post-drift $\Delta_{\text{EO}}$ down to $0.0903 \pm 0.0084$---an \textbf{85.4\% reduction} vs. B2, \textbf{78.3\%} vs. B3, and \textbf{70.0\%} vs. B4. Simultaneously, $\Delta_{\text{PSE}}$ drops by 72.6\% vs. B2 and 51.8\% vs. B4, while mean citizen satisfaction reaches the highest level ($+0.3010$, more than double B1's $+0.1420$).
+    \item \textit{Why B1 Has Lower $\Delta_{\text{DP}}$ Yet Poor Social Welfare:} Although B1 (FIFO) exhibits low $\Delta_{\text{DP}}$ ($0.1032$) because tenure is approximately independent of stratum, it sacrifices $9.45$ percentage points of true-urgency utility ($0.8960$ vs. $0.9905$) and leaves high-need households severely underserved ($\Delta_{\text{EO}} = 0.2027$, lowest mean satisfaction $+0.1420$). Crucially, B5 outperforms \textit{all} methods on true-urgency utility ($0.9905 \pm 0.0008$), proving that sentiment-informed proxy de-biasing resolves the apparent fairness--utility trade-off.
+\end{enumerate}
+
+\subsection{Ablation and Sensitivity Analysis}
+Fig.~\ref{fig:ablation}(a) maps the post-drift fairness--utility frontier across fairness tolerance $\epsilon_{\text{EO}} \in [0.02, 0.14]$. FairChain-MAS strictly dominates the top-left frontier (lowest $\Delta_{\text{EO}} \approx 0.09$ and highest $U_{\text{norm}} \approx 0.991$), whereas B3 and B4 remain trapped in suboptimal regions regardless of how tightly $\epsilon_{\text{EO}}$ is tuned, because tuning thresholds on a biased proxy cannot recover lost signal.
+
+Fig.~\ref{fig:ablation}(b) and Table~\ref{tab:gain_sens} examine sensitivity to the sentiment audit recalibration gain $\eta_{\text{sent}} \in \{0.0, 0.2, 0.4, 0.6, 0.8, 1.0\}$. Moving from $\eta_{\text{sent}} = 0.0$ (no weight recalibration) to even a conservative $\eta_{\text{sent}} = 0.2$ slashes post-drift $\Delta_{\text{EO}}$ from $0.2612$ to $0.1000$ ($-61.7\%$) and cuts the corrupted documentation proxy weight $w_{\text{doc}}$ from $0.2200$ to $0.0417$. Performance plateaus cleanly for $\eta_{\text{sent}} \in [0.4, 0.8]$ ($\Delta_{\text{EO}} \in [0.0885, 0.0961]$, $\Delta_{\text{PSE}} \approx 0.143$, $U_{\text{norm}} \approx 0.991$), confirming robustness without fragile hyperparameter tuning.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig3_ablation_pareto.pdf}
+\caption{Ablation and sensitivity results: (a)~Post-drift fairness--utility frontier across $\epsilon_{\text{EO}} \in [0.02, 0.14]$, showing FairChain-MAS strictly dominating the top-left region; (b)~Sensitivity to sentiment recalibration gain $\eta_{\text{sent}} \in [0.0, 1.0]$, demonstrating rapid drift recovery and stable convergence for $\eta_{\text{sent}} \ge 0.4$.}
+\label{fig:ablation}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{Sensitivity of FairChain-MAS to Sentiment Recalibration Gain $\eta_{\text{sent}}$ (Steady-State Post-Drift, 5 Seeds)}
+\label{tab:gain_sens}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+$\eta_{\text{sent}}$ & $\Delta_{\text{EO}}\downarrow$ & $\Delta_{\text{PSE}}\downarrow$ & $U_{\text{norm}}\uparrow$ & Final $w_{\text{doc}}$ \\
+\midrule
+0.0 & $0.2612 \pm 0.0156$ & $0.3035 \pm 0.0183$ & 0.9741 & 0.2200 \\
+0.2 & $0.1000 \pm 0.0152$ & $0.1765 \pm 0.0133$ & 0.9904 & 0.0417 \\
+0.4 & $0.0947 \pm 0.0103$ & $0.1474 \pm 0.0070$ & 0.9909 & 0.0219 \\
+0.6 & $0.0961 \pm 0.0051$ & \textbf{0.1426} $\pm$ 0.0070 & 0.9911 & 0.0201 \\
+0.8 & \textbf{0.0885} $\pm$ 0.0107 & $0.1429 \pm 0.0093$ & 0.9912 & 0.0200 \\
+1.0 & $0.0892 \pm 0.0167$ & $0.1440 \pm 0.0135$ & \textbf{0.9913} & 0.0200 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Permissioned Blockchain Scalability and Gas Overhead}
+Fig.~\ref{fig:blockchain} and Table~\ref{tab:blockchain} evaluate the permissioned QBFT ledger across validator consortium sizes $M \in \{4, 8, 12, 16, 20\}$ and batch sizes $B \in \{50, 100, 250, 500, 1000\}$.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig4_blockchain_scalability.pdf}
+\caption{Permissioned blockchain performance benchmarks: (a)~QBFT consensus commit latency across consortium validator counts $M \in \{4, \dots, 20\}$ for batch sizes $B \in \{100, 500, 1000\}$; (b)~Per-applicant EVM gas cost comparing naive per-applicant \texttt{SSTORE} logging against FairChain Merkle-root batching (91.3\%--95.6\% reduction).}
+\label{fig:blockchain}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{QBFT Consensus Scalability ($B=500$) and Merkle-Batching Gas Reduction}
+\label{tab:blockchain}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}ccc|cccc@{}}
+\toprule
+\multicolumn{3}{c|}{\textbf{QBFT Scalability ($B=500$)}} & \multicolumn{4}{c}{\textbf{On-Chain Gas / Applicant}} \\
+$M$ & Latency (ms) & Apps/s & $B$ & Naive & Batched & Red. \\
+\midrule
+4  & $168.4 \pm 4.8$ & 2,969 & 50   & 65,200 & 5,678 & 91.3\% \\
+8  & $206.6 \pm 6.6$ & 2,420 & 100  & 65,200 & 4,629 & 92.9\% \\
+12 & $260.7 \pm 6.0$ & 1,918 & 250  & 65,200 & 3,284 & 95.0\% \\
+16 & $330.6 \pm 5.9$ & 1,513 & 500  & 65,200 & 3,074 & 95.3\% \\
+20 & $408.3 \pm 5.9$ & 1,225 & 1000 & 65,200 & 2,879 & 95.6\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Even with $M = 20$ independent institutional validators, committing a 500-applicant housing batch completes in $408.3 \pm 5.9\text{ ms}$ (certifying $1{,}225$ applicants/s)---orders of magnitude faster than weekly or monthly municipal housing allocation cycles. Meanwhile, Merkle-root batching cuts per-applicant EVM gas from $65{,}200$ to $2{,}879$ gas at $B = 1{,}000$ (\textbf{95.58\% reduction}), proving that cryptographic fairness verification imposes negligible operational overhead.
+
+\section{Discussion and Public-Policy Implications}
+\label{sec:discussion}
+
+\subsection{Resolving the Fairness--Utility Trade-Off Under Proxy Bias}
+A widespread assumption in algorithmic governance is that enforcing group fairness necessarily degrades allocative efficiency. Our findings reveal an important nuance: when observable administrative features suffer from group-asymmetric proxy bias (e.g., digital documentation friction penalizing low-income migrants or single-parent households), unconstrained maximization optimizes a \textit{corrupted} objective, simultaneously harming both equity and true-urgency utility. By leveraging citizen sentiment as an external, ground-level sensor of procedural dissonance, FairChain-MAS identifies and down-weights the biased proxy---moving \textit{both} fairness and social welfare closer to the omniscient oracle.
+
+\subsection{Consortium Governance and Regulatory Alignment}
+Deploying FairChain-MAS in real municipal housing programs requires aligning technical primitives with institutional governance~\cite{olnes2017blockchain,zuiderwijk2021implications}. Assigning QBFT validator seats to distinct oversight bodies---the Housing Authority, Municipal Ombudsman, Ministry of Social Affairs, and an Independent Audit Board---prevents unilateral policy tampering while preserving operational agility. Furthermore, FairChain-MAS directly operationalizes emerging regulatory mandates:
+\begin{itemize}
+    \item \textit{High-Risk Public-Benefit AI Compliance (e.g., EU AI Act):} Satisfies requirements for continuous post-market bias monitoring ($\mathcal{A}_{\text{sent}}$), immutable decision logging (\texttt{FairHousingGovernance.sol}), and meaningful human contestability ($\mathcal{A}_{\text{appeal}}$).
+    \item \textit{Data-Protection Compliance (GDPR / UAE PDPL):} Zero-PII salted Merkle commitments reconcile blockchain immutability with citizens' statutory right to erasure of off-chain personal records.
+\end{itemize}
+
+\section{Threats to Validity and Limitations}
+\label{sec:threats}
+
+We acknowledge four limitations that bound the scope of our findings:
+\begin{enumerate}
+    \item \textit{Internal Validity (Synthetic Sentiment Signals):} Citizen sentiment polarities in our benchmark are generated from a structured procedural-dissonance model rather than real free-text Arabic/English municipal transcripts. While this isolates causal drift dynamics cleanly, real-world deployments must account for sarcasm, dialectal variation, and noisy NLP sentiment classifiers~\cite{wankhade2022survey}.
+    \item \textit{Construct Validity (Metric Incompatibility):} Consistent with Chouldechova~\cite{chouldechova2017fair} and Mashiat~\textit{et al.}~\cite{mashiat2022tradeoffs}, when base rates of housing urgency differ sharply across demographic strata, exact Demographic Parity and Equalized Opportunity cannot both vanish simultaneously. Policymakers must therefore set $(\epsilon_{\text{DP}}, \epsilon_{\text{EO}})$ transparently in \texttt{updatePolicyParameters()} according to statutory priorities.
+    \item \textit{Adversarial Sentiment Manipulation:} Because citizen feedback directly influences audit triggers, coordinated brigading or Sybil feedback attacks could attempt to induce spurious recalibrations. In production, $\mathcal{A}_{\text{sent}}$ must restrict sentiment ingestion to cryptographically authenticated applicant sessions tied to verified housing applications, combined with robust trimmed-mean aggregation.
+    \item \textit{External Validity (Analytical Consensus Model):} Our QBFT latency and gas benchmarks follow an analytical and EVM-opcode-calibrated model rather than a multi-region physical testnet deployment; network partitions and cross-agency WAN jitter may add modest variance, though well within non-real-time housing cycle tolerances.
+\end{enumerate}
+
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+
+This article introduced \textbf{FairChain-MAS}, a sentiment-informed, fairness-aware multi-agent orchestration framework anchored on a permissioned consortium blockchain for equitable public housing allocation. By unifying role-specialized eligibility, fairness-auditing, sentiment-analysis, and counterfactual appeal-review agents with deterministic smart-contract fairness invariants and zero-PII Merkle-root provenance, FairChain-MAS closes the accountability and drift-detection gaps left by static fairness optimizers. Across 60,000 synthetic applicant evaluations under injected administrative proxy drift, FairChain-MAS reduced Equalized Opportunity disparity by 70.0\%--85.4\% over competing ML and ablated baselines, achieved the highest true-urgency utility ($0.9905$) and citizen satisfaction ($+0.3010$), and reduced on-chain gas consumption by up to 95.6\% with sub-second QBFT finality.
+
+Future work will focus on three extensions: (i)~validating $\mathcal{A}_{\text{sent}}$ on bilingual Arabic--English municipal housing service corpora using domain-adapted LLM classifiers with calibrated uncertainty estimates; (ii)~integrating zero-knowledge proofs (zk-SNARKs) so that \texttt{FairHousingGovernance.sol} can cryptographically verify that off-chain $\widehat{\Delta}_{\text{DP}}$ and $\widehat{\Delta}_{\text{EO}}$ calculations match the committed Merkle roots without trusting the submitting agent; and (iii)~evaluating federated multi-municipality housing ledgers deployed on a live Hyperledger Besu testnet.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
